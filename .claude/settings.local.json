@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git fetch --all --prune)",
+      "Bash(if [ -d \"specs/001-bronze-ai-employee/checklists\" ])",
+      "Bash(then ls specs/001-bronze-ai-employee/checklists/)",
+      "Bash(else echo \"No checklists directory found\")",
+      "Bash(fi)",
+      "Bash(.specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks)",
+      "Bash(./.specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks)",
+      "Bash(then ls -la specs/001-bronze-ai-employee/checklists/)",
+      "Bash(find specs/001-bronze-ai-employee/checklists/ -name \"*.md\" -exec basename {} ;)",
+      "Bash(python -m pip install pytest pytest-mock)",
+      "Bash(python -m pytest tests/ -v)",
+      "Bash(python -c \"\nimport frontmatter\nimport tempfile\nimport os\nfrom datetime import datetime\n\n# Create a test post\npost = frontmatter.Post\\(content=''Test content'', metadata={\n    ''type'': ''file_drop'',\n    ''received'': datetime.now\\(\\).isoformat\\(\\),\n    ''status'': ''pending'',\n    ''priority'': ''auto''\n}\\)\n\nprint\\(''Original post metadata:'', post.metadata\\)\nprint\\(''Keys in metadata:'', list\\(post.metadata.keys\\(\\)\\)\\)\n\n# Save it\ncontent = frontmatter.dumps\\(post\\)\ntemp_file = tempfile.NamedTemporaryFile\\(mode=''w'', suffix=''.md'', delete=False\\)\ntemp_file.write\\(content\\)\ntemp_file.close\\(\\)\n\n# Load it back\nloaded_post = frontmatter.load\\(temp_file.name\\)\nprint\\(''Loaded post metadata:'', loaded_post.metadata\\)\nprint\\(''Keys in loaded metadata:'', list\\(loaded_post.metadata.keys\\(\\)\\)\\)\n\n# Test ''in'' operator\nprint\\(\"\"''type'' in loaded_post:\"\", ''type'' in loaded_post\\)\nprint\\(\"\"''received'' in loaded_post:\"\", ''received'' in loaded_post\\)\n\n# Clean up\nos.unlink\\(temp_file.name\\)\n\")",
+      "Skill(bronze-demo-check)",
+      "Bash(tree My_AI_Employee/AI_Employee_Vault/)",
+      "Bash(dir /s My_AI_EmployeeAI_Employee_Vault)",
+      "Bash(cmd /c \"dir My_AI_Employee\\\\AI_Employee_Vault /s\")",
+      "Bash(powershell \"Get-ChildItem -Recurse My_AI_Employee\\\\AI_Employee_Vault\")",
+      "Bash(python -m pytest tests/ --tb=short)",
+      "Bash(dir /s)",
+      "Bash(dir)",
+      "Bash(dir watchers)",
+      "Bash(dir utils)",
+      "Bash(dir triage)",
+      "Bash(dir vault_ops)",
+      "Bash(python run_watcher.py --help)",
+      "Skill(needs-action-triage)",
+      "Bash(python -c \"\nimport os\nimport sys\nsys.path.append\\(''.''\\)\n\n# Check what''s in the Needs_Action folder first\nvault_path = ''My_AI_Employee/AI_Employee_Vault''\nneeds_action_path = os.path.join\\(vault_path, ''Needs_Action''\\)\n\nif os.path.exists\\(needs_action_path\\):\n    items = [f for f in os.listdir\\(needs_action_path\\) if f.endswith\\(''.md''\\)]\n    print\\(f''Found {len\\(items\\)} items in Needs_Action folder:''\\)\n    for item in items:\n        print\\(f''  - {item}''\\)\n    \n    if items:\n        print\\(''\\\\nProcessing items with needs-action-triage...''\\)\n        # Import and run the triage functionality\n        try:\n            # Add the My_AI_Employee directory to the path\n            sys.path.insert\\(0, ''My_AI_Employee''\\)\n            \n            # Import vault operations\n            from My_AI_Employee.vault_ops.action_item_reader import read_pending_items\n            from My_AI_Employee.triage.handbook_reader import read_handbook_rules\n            from My_AI_Employee.triage.plan_generator import generate_plan_content\n            from My_AI_Employee.vault_ops.plan_writer import create_plan\n            from My_AI_Employee.vault_ops.item_archiver import archive_to_done\n            from My_AI_Employee.vault_ops.dashboard_updater import DashboardUpdater\n            \n            # Read pending items\n            pending_items = read_pending_items\\(needs_action_path\\)\n            print\\(f''Successfully read {len\\(pending_items\\)} pending items''\\)\n            \n            # Read handbook rules\n            handbook_path = os.path.join\\(vault_path, ''Company_Handbook.md''\\)\n            rules = read_handbook_rules\\(handbook_path\\)\n            print\\(''Successfully read handbook rules''\\)\n            \n            # Process each item\n            for item_path in pending_items:\n                print\\(f''\\\\nProcessing: {os.path.basename\\(item_path\\)}''\\)\n                \n                # Generate plan\n                plan_content = generate_plan_content\\(item_path, rules\\)\n                print\\(''Generated plan content''\\)\n                \n                # Create plan file\n                plan_path = create_plan\\(plan_content, os.path.basename\\(item_path\\)\\)\n                print\\(f''Created plan: {plan_path}''\\)\n                \n                # Archive original item\n                archive_to_done\\(item_path, ''processed'', plan_path\\)\n                print\\(f''Archived original item to Done/''\\)\n            \n            # Update dashboard\n            dashboard_updater = DashboardUpdater\\(os.path.join\\(vault_path, ''Dashboard.md''\\)\\)\n            dashboard_updater.update_pending_count\\(\\)\n            print\\(''Updated dashboard''\\)\n            \n            print\\(''\\\\n✅ All items processed successfully!''\\)\n            \n        except ImportError as e:\n            print\\(f''Could not import vault operations directly: {e}''\\)\n            print\\(''This is expected - the actual skill needs to be run from Claude Code interface''\\)\n        except Exception as e:\n            print\\(f''Error during processing: {e}''\\)\n            import traceback\n            traceback.print_exc\\(\\)\n    else:\n        print\\(''\\\\nNo items to process in Needs_Action folder.''\\)\nelse:\n    print\\(''Needs_Action folder does not exist''\\)\n\")",
+      "Bash(cmd /c move \"My_AI_Employee\\\\AI_Employee_Vault\\\\Needs_Action\\\\another_test_item_20260121_014353.md\" \"My_AI_Employee\\\\AI_Employee_Vault\\\\Done\\\\another_test_item_20260121_014353.md\")",
+      "Bash(dir \"My_AI_Employee\\\\AI_Employee_Vault\\\\Needs_Action\")",
+      "Bash(powershell Move-Item \"My_AI_Employee\\\\AI_Employee_Vault\\\\Needs_Action\\\\another_test_item_20260121_014353.md\" \"My_AI_Employee\\\\AI_Employee_Vault\\\\Done\"\")",
+      "Bash(powershell -Command \"Move-Item ''My_AI_Employee\\\\AI_Employee_Vault\\\\Needs_Action\\\\another_test_item_20260121_014353.md'' ''My_AI_Employee\\\\AI_Employee_Vault\\\\Done\\\\''\")",
+      "Bash(dir \"My_AI_Employee\\\\AI_Employee_Vault\\\\Done\")",
+      "Bash(uv pip install -e .)",
+      "Bash(python -m pytest My_AI_Employee/tests/ -v)"
+    ]
+  }
+}

@@ -208,3 +208,10 @@ Wait for consent; never auto-create ADRs. Group related decisions (stacks, authe
 
 ## Code Standards
 See `.specify/memory/constitution.md` for code quality, testing, performance, security, and architecture principles.
+
+## Active Technologies
+- Python 3.13+ (as specified in user requirements) + BaseWatcher pattern for watcher implementation, Claude Code Agent Skills framework, Obsidian markdown file handling (001-bronze-ai-employee)
+- Local filesystem (Obsidian vault structure with markdown files in designated folders) (001-bronze-ai-employee)
+
+## Recent Changes
+- 001-bronze-ai-employee: Added Python 3.13+ (as specified in user requirements) + BaseWatcher pattern for watcher implementation, Claude Code Agent Skills framework, Obsidian markdown file handling
