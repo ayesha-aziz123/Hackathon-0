@@ -20,6 +20,9 @@ wheels/
 .installed.cfg
 *.egg
 
+credentials.json
+My_AI_Employee/credentials.json
+
 # Virtual environments
 .venv/
 venv/

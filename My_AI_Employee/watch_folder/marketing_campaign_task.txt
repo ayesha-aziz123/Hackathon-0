@@ -1,0 +1,25 @@
+PROJECT TASK: Q1 Marketing Campaign
+
+Task ID: PROJ-001
+Priority: HIGH
+Deadline: February 15, 2026
+
+Description:
+Create a comprehensive marketing campaign for Q1 2026 focusing on new product launch.
+
+Requirements:
+- Social media strategy (Facebook, Instagram, Twitter)
+- Email marketing sequence (5 emails)
+- Influencer outreach plan
+- Budget allocation: $15,000
+
+Stakeholders:
+- Marketing Head: Sarah Johnson
+- Creative Team: Alex Chen
+- Budget Approval: Finance Department
+
+Expected Deliverables:
+- Campaign timeline
+- Content calendar
+- Budget breakdown
+- ROI projections

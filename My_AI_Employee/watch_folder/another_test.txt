@@ -1,0 +1,1 @@
+Another test file to verify the watcher is actively monitoring.

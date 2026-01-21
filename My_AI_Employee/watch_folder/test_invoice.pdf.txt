@@ -1,0 +1,2 @@
+This is a test invoice file that will trigger the filesystem watcher.
+The system should detect this file and create an action item in the Needs_Action folder.

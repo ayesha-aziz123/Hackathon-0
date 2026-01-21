@@ -1,0 +1,35 @@
+PROJECT TASK: Q2 Marketing Campaign - URGENT
+
+Task ID: MKTG-2026-Q2-001
+Priority: HIGH
+Deadline: March 15, 2026
+
+Description:
+Launch the Q2 2026 marketing campaign for the new product line. This is critical for meeting annual targets.
+
+Requirements:
+- Social media strategy for Facebook, Instagram, Twitter
+- Email marketing sequence (5-part series)
+- Influencer partnership program
+- Budget allocation: $25,000
+- Performance tracking and analytics
+
+Stakeholders:
+- Marketing Director: Sarah Johnson
+- Creative Lead: Michael Chen
+- Budget Approval: Finance Department
+- Analytics: David Wilson
+
+Expected Deliverables:
+- Complete campaign timeline
+- Content calendar with 30 posts
+- Budget breakdown and ROI projections
+- Performance metrics dashboard
+
+Success Metrics:
+- Reach: 500,000 impressions
+- Engagement: 5% average engagement rate
+- Conversions: 2,500 leads generated
+- Revenue attribution: $500,000
+
+Please process this task immediately and create a detailed action plan.
