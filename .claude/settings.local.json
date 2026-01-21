@@ -34,7 +34,17 @@
       "Bash(powershell -Command \"Move-Item ''My_AI_Employee\\\\AI_Employee_Vault\\\\Needs_Action\\\\another_test_item_20260121_014353.md'' ''My_AI_Employee\\\\AI_Employee_Vault\\\\Done\\\\''\")",
       "Bash(dir \"My_AI_Employee\\\\AI_Employee_Vault\\\\Done\")",
       "Bash(uv pip install -e .)",
-      "Bash(python -m pytest My_AI_Employee/tests/ -v)"
+      "Bash(python -m pytest My_AI_Employee/tests/ -v)",
+      "Bash(taskkill /PID 4940 /F)",
+      "Bash(taskkill /PID 16152 /F)",
+      "Bash(timeout 15s python run_watcher.py)",
+      "Bash(del \"C:\\\\Users\\\\HP\\\\Desktop\\\\Hackathon-0\\\\My_AI_Employee\\\\AI_Employee_Vault\\\\Needs_Action\\\\*\" /Q)",
+      "Bash(powershell Remove-Item \"C:\\\\Users\\\\HP\\\\Desktop\\\\Hackathon-0\\\\My_AI_Employee\\\\AI_Employee_Vault\\\\Needs_Action\\\\*\" -Force)",
+      "Bash(timeout 10s python run_watcher.py)",
+      "Bash(python -c \"\nfrom watchers.filesystem_watcher import FilesystemWatcher\nimport time\n\n# Create and start watcher\nwatcher = FilesystemWatcher\\(\\)\nwatcher.observer.schedule\\(watcher, watcher.watch_folder, recursive=False\\)\nwatcher.observer.start\\(\\)\n\n# Wait for a bit to allow file processing\nprint\\(''Filesystem watcher started...''\\)\ntime.sleep\\(5\\)\n\n# Stop the watcher\nwatcher.observer.stop\\(\\)\nwatcher.observer.join\\(\\)\nprint\\(''Filesystem watcher stopped.''\\)\n\")",
+      "Bash(python -c \"\nfrom watchers.filesystem_watcher import FilesystemWatcher\nimport os\n\n# Create a watcher instance\nwatcher = FilesystemWatcher\\(\\)\n\n# Test reading the file content directly\ntest_file_path = ''./watch_folder/simple_content_test.txt''\nprint\\(f''Testing file: {test_file_path}''\\)\nprint\\(f''File exists: {os.path.exists\\(test_file_path\\)}''\\)\n\nif os.path.exists\\(test_file_path\\):\n    content = watcher._read_file_content\\(test_file_path\\)\n    print\\(''File content read result:''\\)\n    print\\(repr\\(content\\)\\)\nelse:\n    print\\(''File does not exist!''\\)\n\")",
+      "Bash(python -c \"\nfrom watchers.filesystem_watcher import FilesystemWatcher\nimport os\n\n# Create a watcher instance\nwatcher = FilesystemWatcher\\(\\)\n\n# Manually create an action item from the test file\ntest_file_path = ''./watch_folder/simple_content_test.txt''\nprint\\(f''Creating action item for: {test_file_path}''\\)\n\n# Call the _create_action_item method directly\nwatcher._create_action_item\\(test_file_path\\)\n\nprint\\(''Action item created successfully!''\\)\n\")",
+      "Bash(python -c \"\nfrom watchers.filesystem_watcher import FilesystemWatcher\n\n# Create a watcher instance\nwatcher = FilesystemWatcher\\(\\)\n\n# Process all the new files\nfiles_to_process = [\n    ''./watch_folder/marketing_campaign_q2_2026.txt'',\n    ''./watch_folder/invoice_payment_reminder_acme_corp.txt'',\n    ''./watch_folder/team_meeting_notes_jan21.txt''\n]\n\nfor file_path in files_to_process:\n    print\\(f''Creating action item for: {file_path}''\\)\n    watcher._create_action_item\\(file_path\\)\n\nprint\\(''All action items created successfully!''\\)\n\")"
     ]
   }
 }

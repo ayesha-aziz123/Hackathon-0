@@ -1,0 +1,35 @@
+FINAL SYSTEM TEST TASK - PRIORITY CRITICAL
+
+Task ID: TEST-001
+Category: System Verification
+Priority: CRITICAL
+Date: January 21, 2026
+
+Objective:
+Verify that the filesystem watcher can properly read file content and create action items with complete content.
+
+File Details:
+- Name: final_test_task.txt
+- Size: ~500 bytes
+- Content: This complete message should appear in the action item
+- Expected Result: Action item with full content, not "permission denied"
+
+Content to Verify:
+This is a test to confirm that the filesystem watcher improvement is working correctly. The content of this file should be completely copied to the action item in the Needs_Action folder.
+
+Expected Behavior:
+1. File is detected in watch_folder
+2. Content is read completely
+3. Action item is created with full content in File content section
+4. No "permission denied" or "could not read file" errors
+5. YAML metadata is properly formatted
+6. Dashboard is updated with processing status
+
+Verification Steps:
+- [ ] File detected by watcher
+- [ ] Content completely read
+- [ ] Action item created with content
+- [ ] Metadata properly formatted
+- [ ] System status updated
+
+Please process this task to verify the system is working properly.

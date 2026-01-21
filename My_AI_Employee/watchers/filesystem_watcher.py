@@ -83,6 +83,7 @@ class FilesystemWatcher(BaseWatcher, FileSystemEventHandler):
     def on_created(self, event):
         """
         Handle file creation events.
+        Simplified to handle files more reliably by focusing on actual files.
 
         Args:
             event: File system event object
@@ -91,21 +92,61 @@ class FilesystemWatcher(BaseWatcher, FileSystemEventHandler):
             return
 
         try:
+            # Extract the actual filename from the event path (remove temporary suffixes)
+            actual_file_path = event.src_path
+
+            # If this looks like a temporary file, try to get the actual file
+            if '.tmp.' in event.src_path:
+                # Extract the base filename without the temporary suffix
+                base_part = event.src_path.split('.tmp.')[0]
+                if '\\' in base_part:
+                    actual_file_path = base_part.replace('\\', os.sep)
+                else:
+                    actual_file_path = base_part
+
+            # Use the original file path if it exists, otherwise fall back to event path
+            final_path = actual_file_path if os.path.exists(actual_file_path) else event.src_path
+
+            # Wait briefly to ensure file is fully written
+            import time
+            time.sleep(0.2)
+
+            # Sometimes the file name might be different, so let's look for the actual file
+            dir_path = os.path.dirname(final_path)
+            if dir_path and os.path.exists(dir_path):
+                event_filename = os.path.basename(event.src_path)
+
+                # Try to find the actual file by looking for files without temporary suffixes
+                if '.tmp.' in event_filename:
+                    actual_filename = event_filename.split('.tmp.')[0].split('\\')[-1]
+                    actual_file_path = os.path.join(dir_path, actual_filename)
+
+                    # Check if the actual file exists
+                    if os.path.exists(actual_file_path):
+                        final_path = actual_file_path
+                    else:
+                        # If actual file doesn't exist yet, wait a bit and check again
+                        for _ in range(5):
+                            if os.path.exists(actual_file_path):
+                                final_path = actual_file_path
+                                break
+                            time.sleep(0.3)
+
             # Generate a stable ID for the file to prevent duplicates
-            file_id = self._generate_stable_id(event.src_path)
+            file_id = self._generate_stable_id(final_path)
 
             if self.dedupe_tracker.is_processed(file_id):
-                self.logger.info(f"Skipping duplicate file: {event.src_path}")
+                self.logger.info(f"Skipping duplicate file: {final_path}")
                 return
 
             # Mark as processed before creating action item to prevent race conditions
             self.dedupe_tracker.mark_processed(file_id)
 
             # Create action item from the new file
-            self._create_action_item(event.src_path)
+            self._create_action_item(final_path)
 
             self.log_event("file_processed", {
-                "file_path": event.src_path,
+                "file_path": final_path,
                 "action_item_created": True
             })
 
@@ -165,6 +206,7 @@ class FilesystemWatcher(BaseWatcher, FileSystemEventHandler):
     def _read_file_content(self, filepath: str) -> str:
         """
         Safely read file content, handling different file types.
+        Improved to handle temporary files and permission issues.
 
         Args:
             filepath: Path to the file to read
@@ -172,14 +214,45 @@ class FilesystemWatcher(BaseWatcher, FileSystemEventHandler):
         Returns:
             String content of the file (or error message if unreadable)
         """
-        try:
-            with open(filepath, 'r', encoding='utf-8') as f:
-                return f.read()
-        except UnicodeDecodeError:
-            # If it's not a text file, return a binary indicator
-            return f"[Binary file: {os.path.getsize(filepath)} bytes]"
-        except Exception as e:
-            return f"[Could not read file: {str(e)}]"
+        import time
+        import os
+
+        # First, try to get the original filename without temporary suffix
+        original_filepath = filepath
+        if '.tmp.' in filepath:
+            # Extract the original filename before the temporary suffix
+            base_parts = filepath.split('.tmp.')[0]
+            if '\\' in base_parts:
+                base_path, original_name = os.path.split(base_parts)
+                # Look for the actual file in the same directory
+                actual_dir = os.path.dirname(filepath)
+                actual_filename = original_name.split('\\')[-1]
+                original_filepath = os.path.join(actual_dir, actual_filename)
+
+        # Try the original file path first
+        for attempt_path in [original_filepath, filepath]:
+            try:
+                # Wait briefly to ensure file is not locked
+                time.sleep(0.1)
+
+                # Check if file exists and is readable
+                if os.path.exists(attempt_path) and os.access(attempt_path, os.R_OK):
+                    with open(attempt_path, 'r', encoding='utf-8') as f:
+                        content = f.read()
+                        # Limit content length to prevent huge files
+                        return content[:2000]  # Limit to 2000 characters
+            except UnicodeDecodeError:
+                # If it's not a text file, return a binary indicator
+                try:
+                    return f"[Binary file: {os.path.getsize(attempt_path)} bytes]"
+                except:
+                    return "[Binary file: size unknown]"
+            except Exception as e:
+                # If we can't read this path, try the next one
+                continue
+
+        # If all attempts fail, return error message
+        return f"[Could not read file: {os.path.basename(filepath)} - File may be temporary or locked during write]"
 
     def start(self):
         """Start the filesystem watcher."""

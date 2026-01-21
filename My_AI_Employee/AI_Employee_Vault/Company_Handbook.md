@@ -1,33 +1,35 @@
 # Company Handbook
 
-This handbook defines the rules and procedures for the AI Employee system.
+## Watcher Settings
+- Gmail check interval: 2 minutes (BRONZE_MODE: Mock only)
+- Monitor important emails only: Yes
+- Filesystem check interval: 30 seconds
+- Watch folder path: ./watch_folder
 
 ## Processing Rules
+- High priority: Urgent tasks, invoices, payment reminders
+- Medium priority: Project-related tasks, client requests
+- Low priority: General notifications, non-urgent items
 
-### Inbox → Needs_Action
-- All items in Inbox are reviewed for validity
-- Invalid items are logged and skipped
-- Valid items are moved to Needs_Action with priority assignment
+## Priority Definitions
+- High: Requires response within 24 hours
+- Medium: Should be addressed within a week
+- Low: Can be deferred indefinitely
 
-### Needs_Action → Done
-- Items are processed according to type:
-  - Tasks: Create detailed plan with checkboxes
-  - Questions: Research and provide comprehensive answers
-  - Research: Summarize findings and provide actionable insights
-- Completed items are moved to Done with completion status
+## Action Item Processing
+- All files dropped in watch_folder will be processed
+- Email items will be created when Gmail integration is enabled (SILVER+ tier)
+- Each action item must have proper metadata
+- Status tracking: pending → in_progress → completed
 
-### Priority System
-- P1: Critical - process within 1 hour
-- P2: High - process within 4 hours
-- P3: Medium - process within 24 hours
-- P4: Low - process within 7 days
+## Approval Workflow
+- Items > $100 require approval
+- Email sending requires review
+- Payment processing requires human approval
+- File deletion requires confirmation
 
-### Archive Policy
-- All processed items are archived to Done/
-- Items older than 90 days may be reviewed for relevance
-- Important items are tagged for long-term retention
-
-## Quality Standards
-- All plans must include actionable checkboxes
-- All research must cite sources
-- All responses must be professional and accurate
+## System Behavior
+- BRONZE_MODE: No external API calls
+- All data stored locally in vault
+- Multiprocessing for concurrent watchers
+- Error handling with graceful degradation
