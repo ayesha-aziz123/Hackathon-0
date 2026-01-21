@@ -20,6 +20,8 @@ wheels/
 .installed.cfg
 *.egg
 
+credentials.json
+
 # Virtual environments
 .venv/
 venv/
