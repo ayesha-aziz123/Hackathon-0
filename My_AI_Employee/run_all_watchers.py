@@ -1,6 +1,6 @@
 """
 Master script to run all watchers simultaneously for My AI Employee.
-This script runs both the filesystem watcher and Gmail watcher in parallel.
+This script runs the filesystem watcher, Gmail watcher, and WhatsApp watcher in parallel.
 """
 import sys
 import os
@@ -9,6 +9,8 @@ import time
 import multiprocessing
 from threading import Thread
 import queue
+import subprocess
+import logging
 
 # Add the project root to the path so imports work correctly
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -66,6 +68,28 @@ def run_gmail_watcher(credentials_path=None, token_path=None, check_interval=Non
         logger.error(f"Error in Gmail watcher: {str(e)}")
 
 
+def run_whatsapp_watcher(host='0.0.0.0', port=8000):
+    """
+    Function to run the WhatsApp watcher (FastAPI server) in a separate process.
+
+    Args:
+        host: Host for the FastAPI server
+        port: Port for the FastAPI server
+    """
+    logger = setup_logger("whatsapp_watcher.process")
+    
+    try:
+        import uvicorn
+        from watchers.whatsapp_watcher import app
+        
+        logger.info(f"Starting WhatsApp watcher server on {host}:{port}...")
+        uvicorn.run(app, host=host, port=port, log_level="info")
+    except KeyboardInterrupt:
+        logger.info("WhatsApp watcher interrupted")
+    except Exception as e:
+        logger.error(f"Error in WhatsApp watcher: {str(e)}")
+
+
 def signal_handler(sig, frame, processes):
     """Handle Ctrl+C gracefully by stopping all processes."""
     print("\n🛑 Received interrupt signal. Stopping all watchers...")
@@ -82,13 +106,14 @@ def signal_handler(sig, frame, processes):
 
 
 def main():
-    """Main function to run both watchers in parallel."""
+    """Main function to run all watchers in parallel."""
     logger = setup_logger("all_watchers.main")
 
     print("[LAUNCH] Starting All Watchers for My AI Employee...")
     print("[FOLDER] Filesystem Watcher: Monitoring watch folder for new files")
     print("[EMAIL] Gmail Watcher: Checking for new important emails")
-    print("[SYNC] Both watchers will run simultaneously")
+    print("[WHATSAPP] WhatsApp Watcher: Listening for incoming WhatsApp messages")
+    print("[SYNC] All watchers will run simultaneously")
     print("")
 
     processes = []
@@ -123,9 +148,23 @@ def main():
         processes.append(gmail_process)
         print("[EMAIL] Gmail watcher process started")
 
-        print(f"[SUCCESS] Both watchers are now running in parallel!")
+        # Create and start the WhatsApp watcher process
+        whatsapp_process = multiprocessing.Process(
+            target=run_whatsapp_watcher,
+            kwargs={
+                'host': os.getenv('WHATSAPP_HOST', '0.0.0.0'),
+                'port': int(os.getenv('WHATSAPP_PORT', '8000'))
+            },
+            daemon=False
+        )
+        whatsapp_process.start()
+        processes.append(whatsapp_process)
+        print("[WHATSAPP] WhatsApp watcher process started")
+
+        print(f"[SUCCESS] All watchers are now running in parallel!")
         print(f"[REFRESH] Filesystem watcher monitoring: {os.getenv('WATCH_FOLDER', './watch_folder')}")
         print(f"[REFRESH] Gmail watcher checking every {os.getenv('GMAIL_CHECK_INTERVAL', '120')} seconds")
+        print(f"[REFRESH] WhatsApp watcher listening on {os.getenv('WHATSAPP_HOST', '0.0.0.0')}:{os.getenv('WHATSAPP_PORT', '8000')}")
         print("")
         print("[INFO] Press Ctrl+C to stop all watchers")
         print("")

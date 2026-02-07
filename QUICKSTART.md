@@ -121,3 +121,29 @@ My_AI_Employee/
 - Customize `Company_Handbook.md` with your specific rules
 - Adjust the watcher interval based on your needs
 - Set up automated triggering for the process-action-items skill
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
