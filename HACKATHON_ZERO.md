@@ -198,7 +198,9 @@ All Gold requirements plus:
 4. **Security rule:** Vault sync includes only markdown/state. Secrets never sync (.env, tokens, WhatsApp sessions, banking creds). So Cloud never stores or uses WhatsApp sessions, banking credentials, or payment tokens.  
 5. **Deploy Odoo Community on a Cloud VM (24/7)** with HTTPS, backups, and health monitoring; integrate Cloud Agent with Odoo via MCP for draft-only accounting actions and Local approval for posting invoices/payments.  
 6. Optional A2A Upgrade (Phase 2): Replace some file handoffs with direct A2A messages later, while keeping the vault as the audit record  
-7. **Platinum demo (minimum passing gate):** Email arrives while Local is offline → Cloud drafts reply \+ writes approval file → when Local returns, user approves → Local executes send via MCP → logs → moves task to /Done.
+7. **
+
+ demo (minimum passing gate):** Email arrives while Local is offline → Cloud drafts reply \+ writes approval file → when Local returns, user approves → Local executes send via MCP → logs → moves task to /Done.
 
 ### **1\. The "Foundational Layer" (Local Engine)**
 
