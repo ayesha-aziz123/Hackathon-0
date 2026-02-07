@@ -1,0 +1,204 @@
+openapi: 3.0.0
+info:
+  title: LinkedIn MCP Server
+  description: FastMCP server for publishing LinkedIn posts and managing connections
+  version: 1.0.0
+servers:
+  - url: http://localhost:8001
+    description: Local development server
+
+paths:
+  /publish_post:
+    post:
+      summary: Publish a post to LinkedIn
+      description: Publishes a text post to the user's LinkedIn profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkedInPostRequest'
+      responses:
+        '200':
+          description: Post published successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkedInPostResponse'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Rate limit exceeded or insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /send_connection_request:
+    post:
+      summary: Send a LinkedIn connection request
+      description: Sends a connection request to a LinkedIn user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionRequest'
+      responses:
+        '200':
+          description: Connection request sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkedInResponse'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    LinkedInPostRequest:
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          type: string
+          description: The main text content of the post
+          example: "Excited to share our latest project update!"
+        visibility:
+          type: string
+          enum: [PUBLIC, CONNECTIONS_ONLY]
+          description: Who can see the post
+          default: PUBLIC
+        hashtags:
+          type: array
+          items:
+            type: string
+          description: Hashtags to include in the post
+          example: ["#business", "#update"]
+        image_urls:
+          type: array
+          items:
+            type: string
+          description: URLs of images to include in the post
+          example: ["https://example.com/image.jpg"]
+        dry_run:
+          type: boolean
+          description: Whether to simulate publishing without actually publishing
+          default: false
+
+    LinkedInPostResponse:
+      type: object
+      required:
+        - success
+        - post_id
+        - url
+        - timestamp
+      properties:
+        success:
+          type: boolean
+          description: Whether the post was published successfully
+        post_id:
+          type: string
+          description: Unique identifier for the published post
+        url:
+          type: string
+          format: uri
+          description: URL to the published post
+        timestamp:
+          type: string
+          format: date-time
+          description: When the post was published
+        engagement_metrics:
+          type: object
+          properties:
+            likes:
+              type: integer
+              description: Initial number of likes
+            comments:
+              type: integer
+              description: Initial number of comments
+        error_message:
+          type: string
+          description: Error message if publishing failed
+
+    ConnectionRequest:
+      type: object
+      required:
+        - profile_url
+      properties:
+        profile_url:
+          type: string
+          format: uri
+          description: LinkedIn profile URL to connect with
+          example: "https://linkedin.com/in/target-profile"
+        message:
+          type: string
+          description: Personalized message to include with the request
+          example: "Hi, I'd like to connect with you."
+        dry_run:
+          type: boolean
+          description: Whether to simulate sending without actually sending
+          default: false
+
+    LinkedInResponse:
+      type: object
+      required:
+        - success
+        - timestamp
+      properties:
+        success:
+          type: boolean
+          description: Whether the action was successful
+        timestamp:
+          type: string
+          format: date-time
+          description: When the action was performed
+        error_message:
+          type: string
+          description: Error message if the action failed
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Error code
+        message:
+          type: string
+          description: Error description

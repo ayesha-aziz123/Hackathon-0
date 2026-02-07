@@ -1,5 +1,3 @@
-
-BRONZE_MODE = True
 """
 Gmail watcher implementation for My AI Employee.
 Monitors Gmail account for new important emails and creates action items in the vault.
@@ -9,6 +7,8 @@ import os
 import pickle
 import time
 import json
+import base64
+import re
 from datetime import datetime
 from pathlib import Path
 import frontmatter
@@ -18,10 +18,8 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from config import config
-from utils.dedupe_state import DedupeTracker
-from utils.logger import setup_logger
+from watchers.common.duplicate_detector import create_vault_based_duplicate_detector
 from watchers.base_watcher import BaseWatcher
-
 
 
 class GmailWatcher(BaseWatcher):
@@ -29,15 +27,17 @@ class GmailWatcher(BaseWatcher):
     Gmail watcher that monitors a Gmail account for new important emails and creates action items.
     """
 
-    def __init__(self, credentials_path: str = None, token_path: str = None, check_interval: int = None, important_only: bool = None):
+    def __init__(self, credentials_path: str = None, token_path: str = None, check_interval: int = 120, 
+                 important_only: bool = True, known_contacts: list = None):
         """
         Initialize the Gmail watcher.
 
         Args:
             credentials_path: Path to the credentials.json file
             token_path: Path to the token.json file for storing user credentials
-            check_interval: Interval in seconds between Gmail checks
-            important_only: Whether to only process important emails
+            check_interval: Interval in seconds between Gmail checks (default: 120 seconds = 2 minutes)
+            important_only: Whether to only process important emails (default: True)
+            known_contacts: List of email addresses considered important regardless of labels
         """
         super().__init__("gmail")
 
@@ -45,11 +45,15 @@ class GmailWatcher(BaseWatcher):
         self.credentials_path = credentials_path or os.getenv('GMAIL_CREDENTIALS_PATH', 'credentials.json')
         self.token_path = token_path or os.getenv('GMAIL_TOKEN_PATH', 'token.json')
         self.check_interval = check_interval or int(os.getenv('GMAIL_CHECK_INTERVAL', '120'))
-        self.important_only = important_only or os.getenv('GMAIL_IMPORTANT_ONLY', 'true').lower() == 'true'
+        self.important_only = important_only if important_only is not None else os.getenv('GMAIL_IMPORTANT_ONLY', 'true').lower() == 'true'
+        self.known_contacts = known_contacts or json.loads(os.getenv('KNOWN_CONTACTS', '[]'))
 
         # Initialize Gmail service
         self.service = None
-        self.dedupe_tracker = DedupeTracker(config.DEDUPE_STATE_FILE)
+        self.duplicate_detector = create_vault_based_duplicate_detector(Path(config.VAULT_PATH))
+
+        # Track processed email IDs to avoid duplicates
+        self.processed_emails = set()
 
         # Create vault directories if they don't exist
         self._setup_vault_structure()
@@ -96,8 +100,11 @@ class GmailWatcher(BaseWatcher):
 
         # Load existing token if it exists
         if os.path.exists(self.token_path):
-            with open(self.token_path, 'rb') as token:
-                creds = pickle.load(token)
+            try:
+                creds = Credentials.from_authorized_user_file(self.token_path, ['https://www.googleapis.com/auth/gmail.readonly'])
+            except Exception as e:
+                self.logger.warning(f"Could not load existing token: {e}")
+                creds = None
 
         # If there are no (valid) credentials available, let the user log in
         if not creds or not creds.valid:
@@ -105,6 +112,9 @@ class GmailWatcher(BaseWatcher):
                 try:
                     self.logger.info("Refreshing expired credentials...")
                     creds.refresh(Request())
+                    # Save the refreshed credentials
+                    with open(self.token_path, 'w') as token:
+                        token.write(creds.to_json())
                 except Exception as e:
                     self.logger.warning(f"Failed to refresh credentials: {e}")
                     # If refresh fails, remove the invalid token and start fresh
@@ -113,21 +123,46 @@ class GmailWatcher(BaseWatcher):
                     creds = None
 
             if not creds:
-                # Run the OAuth flow
-                if not os.path.exists(self.credentials_path):
-                    raise FileNotFoundError(
-                        f"Credentials file not found at {self.credentials_path}. "
-                        f"Please ensure you have set up Gmail API credentials."
-                    )
+                # Try to get credentials from the file
+                if os.path.exists(self.credentials_path):
+                    try:
+                        from google.oauth2.service_account import Credentials as ServiceCredentials
+                        
+                        # Try to load service account credentials
+                        service_creds = ServiceCredentials.from_service_account_file(
+                            self.credentials_path,
+                            scopes=['https://www.googleapis.com/auth/gmail.readonly']
+                        )
+                        
+                        # Use service account credentials
+                        service_creds.refresh(Request())
+                        creds = service_creds
+                    except Exception as e:
+                        self.logger.warning(f"Service account credentials failed: {e}")
+                        
+                        # Try to use application default credentials
+                        try:
+                            import google.auth
+                            creds, project = google.auth.default(scopes=['https://www.googleapis.com/auth/gmail.readonly'])
+                        except Exception as e2:
+                            self.logger.warning(f"Application default credentials failed: {e2}")
+                            
+                            # Run the OAuth flow for user credentials
+                            if not os.path.exists(self.credentials_path):
+                                raise FileNotFoundError(
+                                    f"Credentials file not found at {self.credentials_path}. "
+                                    f"Please ensure you have set up Gmail API credentials."
+                                )
 
-                flow = InstalledAppFlow.from_client_secrets_file(
-                    self.credentials_path, ['https://www.googleapis.com/auth/gmail.readonly']
-                )
-                creds = flow.run_local_server(port=0)
+                            flow = InstalledAppFlow.from_client_secrets_file(
+                                self.credentials_path, ['https://www.googleapis.com/auth/gmail.readonly']
+                            )
+                            creds = flow.run_local_server(port=0)
 
-            # Save the credentials for the next run
-            with open(self.token_path, 'wb') as token:
-                pickle.dump(creds, token)
+            # Save the credentials for the next run if they're user credentials
+            if hasattr(creds, 'token'):
+                with open(self.token_path, 'w') as token:
+                    token.write(creds.to_json())
 
         # Build the Gmail service
         self.service = build('gmail', 'v1', credentials=creds)
@@ -146,54 +181,85 @@ class GmailWatcher(BaseWatcher):
         try:
             message = self.service.users().messages().get(userId='me', id=msg_id, format='full').execute()
 
-            headers = {header['name']: header['value'] for header in message['payload']['headers']}
+            headers = {header['name'].lower(): header['value'] for header in message['payload']['headers']}
 
             # Extract body content
             body = ""
             if 'parts' in message['payload']:
                 for part in message['payload']['parts']:
                     if part['mimeType'] == 'text/plain':
-                        import base64
                         body_data = part['body']['data']
                         # Decode base64 encoded body
                         body = base64.urlsafe_b64decode(body_data).decode('utf-8')
                         break
                     elif part['mimeType'] == 'text/html' and not body:
-                        import base64
                         body_data = part['body']['data']
                         body = base64.urlsafe_b64decode(body_data).decode('utf-8')
             else:
                 # For simple messages without parts
                 if 'body' in message['payload'] and 'data' in message['payload']['body']:
-                    import base64
                     body_data = message['payload']['body']['data']
                     body = base64.urlsafe_b64decode(body_data).decode('utf-8')
 
             return {
                 'id': msg_id,
-                'from': headers.get('From', 'Unknown'),
-                'subject': headers.get('Subject', 'No Subject'),
-                'date': headers.get('Date', ''),
+                'from': headers.get('from', 'Unknown'),
+                'subject': headers.get('subject', 'No Subject'),
+                'date': headers.get('date', ''),
                 'snippet': message.get('snippet', ''),
                 'body': body[:2000],  # Limit body length to prevent huge files
                 'labels': message.get('labelIds', [])
             }
+        except HttpError as e:
+            self.logger.error(f"HTTP error getting email details for message {msg_id}: {str(e)}")
+            if e.resp.status == 403:  # Quota exceeded
+                self.logger.warning("Gmail API quota limit reached. Pausing for 60 seconds.")
+                time.sleep(60)
+            return {}
         except Exception as e:
             self.logger.error(f"Error getting email details for message {msg_id}: {str(e)}")
             return {}
 
+    def _extract_email_address(self, from_field: str) -> str:
+        """
+        Extract email address from 'From' field which may contain name and email.
+        
+        Args:
+            from_field: The 'From' header value (e.g., "John Doe <john@example.com>")
+            
+        Returns:
+            The extracted email address
+        """
+        # Regular expression to extract email address
+        email_pattern = r'<([^>]+)>|([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})'
+        match = re.search(email_pattern, from_field)
+        if match:
+            # Return the first captured group (email in angle brackets) or the second (bare email)
+            return match.group(1) or match.group(2)
+        return from_field  # Return original if no match
+
     def _check_new_emails(self) -> list:
         """
         Check for new emails since last check.
+        Looks for emails with "IMPORTANT" label OR from known contacts.
 
         Returns:
             List of email dictionaries
         """
         try:
-            # Query for unread emails, optionally filtered for important
-            query = 'is:unread'
+            # Build query based on importance settings
             if self.important_only:
-                query += ' is:important'
+                # Look for important emails or emails from known contacts
+                if self.known_contacts:
+                    # Create an OR query for known contacts
+                    contact_query_parts = [f"from:{contact}" for contact in self.known_contacts]
+                    contact_query = " OR ".join(contact_query_parts)
+                    query = f'(is:important OR ({contact_query})) is:unread'
+                else:
+                    query = 'is:important is:unread'
+            else:
+                # Check all unread emails
+                query = 'is:unread'
 
             results = self.service.users().messages().list(
                 userId='me',
@@ -210,19 +276,39 @@ class GmailWatcher(BaseWatcher):
                 # Generate a stable ID for the email to prevent duplicates
                 email_id = f"GMAIL_{msg_id}"
 
-                if self.dedupe_tracker.is_processed(email_id):
+                # Use duplicate detector to check if this email has been processed
+                email_data_for_dup_check = {
+                    'id': msg_id,
+                    'from': '',  # Will be filled after getting details
+                    'subject': '',  # Will be filled after getting details
+                    'timestamp': datetime.now().isoformat()
+                }
+
+                if not self.duplicate_detector.check_and_record(email_data_for_dup_check):
                     self.logger.debug(f"Skipping duplicate email: {msg_id}")
                     continue
-
-                # Mark as processed before creating action item to prevent race conditions
-                self.dedupe_tracker.mark_processed(email_id)
 
                 # Get full email details
                 email_details = self._get_email_details(msg_id)
                 if email_details:
+                    # Update the data for duplicate check with actual details
+                    email_data_for_dup_check['from'] = email_details['from']
+                    email_data_for_dup_check['subject'] = email_details['subject']
+                    
+                    # Re-check with actual details to ensure uniqueness
+                    if not self.duplicate_detector.check_and_record(email_data_for_dup_check):
+                        self.logger.debug(f"Skipping duplicate email (after detail fetch): {msg_id}")
+                        continue
+                    
                     new_emails.append(email_details)
 
             return new_emails
+        except HttpError as e:
+            self.logger.error(f"HTTP error checking for new emails: {str(e)}")
+            if e.resp.status == 403:  # Quota exceeded
+                self.logger.warning("Gmail API quota limit reached. Pausing for 60 seconds.")
+                time.sleep(60)
+            return []
         except Exception as e:
             self.logger.error(f"Error checking for new emails: {str(e)}")
             return []
@@ -239,30 +325,53 @@ class GmailWatcher(BaseWatcher):
             subject_clean = "".join(c for c in email_data['subject'] if c.isalnum() or c in (' ', '-', '_')).rstrip()
             if not subject_clean:
                 subject_clean = "email"
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            action_item_filename = f"email_{subject_clean}_{timestamp}.md"
+            timestamp = int(datetime.now().timestamp())
+            action_item_filename = f"EMAIL_{email_data['id']}_{timestamp}.md"
             action_item_path = os.path.join(config.VAULT_PATH, "Needs_Action", action_item_filename)
 
-            # Create the action item with YAML frontmatter
-            post = frontmatter.Post(content=f"## Email Details\n\n"
-                                          f"- From: {email_data['from']}\n"
-                                          f"- Subject: {email_data['subject']}\n"
-                                          f"- Date: {email_data['date']}\n\n"
-                                          f"## Email Content\n\n{email_data['body']}\n\n"
-                                          f"## Instructions\n\n"
-                                          f"Process this email according to company handbook guidelines.")
+            # Determine priority based on labels and sender
+            priority = 'low'  # default
+            if 'IMPORTANT' in email_data.get('labels', []):
+                priority = 'high'
+            elif any(contact in self._extract_email_address(email_data['from']) for contact in self.known_contacts):
+                priority = 'high'
+            else:
+                priority = 'medium'
 
-            # Determine priority based on labels
-            priority = 'high' if 'IMPORTANT' in email_data.get('labels', []) else 'medium'
+            # Create the action item content with suggested actions checklist
+            content = f"""## Email Content
+
+{email_data['body']}
+
+## Instructions
+
+Based on the content of this email, please take the following actions:
+
+- [ ] Read the email carefully
+- [ ] Determine if a response is required
+- [ ] Draft a response if needed
+- [ ] Schedule time to address the matters raised
+- [ ] Follow up as appropriate
+
+## Email Metadata
+
+- From: {email_data['from']}
+- Subject: {email_data['subject']}
+- Date: {email_data['date']}
+- Labels: {', '.join(email_data.get('labels', []))}
+"""
+
+            # Create the action item with YAML frontmatter
+            post = frontmatter.Post(content=content)
 
             # Add required frontmatter fields
             post.metadata = {
                 'type': 'email',
-                'received': datetime.now().isoformat(),
-                'status': 'pending',
-                'priority': priority,
                 'from': email_data['from'],
                 'subject': email_data['subject'],
+                'received': datetime.now().isoformat(),
+                'priority': priority,
+                'status': 'pending',
                 'email_id': email_data['id'],
                 'source_id': f"GMAIL_{email_data['id']}",
                 'labels': email_data.get('labels', []),
@@ -270,102 +379,70 @@ class GmailWatcher(BaseWatcher):
             }
 
             # Write the action item to the vault
-            content = frontmatter.dumps(post)
+            content_with_frontmatter = frontmatter.dumps(post)
             with open(action_item_path, 'w', encoding='utf-8') as f:
-                f.write(content)
+                f.write(content_with_frontmatter)
 
-            self.logger.info(f"Created action item for email: {email_data['subject']}")
+            self.logger.info(f"Created action item for email: {email_data['subject']} at {action_item_path}")
 
         except Exception as e:
             self.logger.error(f"Error creating action item for email {email_data.get('id', 'unknown')}: {str(e)}")
 
-    # def start(self):
-    #     """
-    #     Start the Gmail watcher.
-    #     Continuously checks for new emails at the specified interval.
-    #     """
-    #     try:
-    #         # Authenticate with Gmail API
-    #         self.authenticate()
-    #         self.is_running = True
-    #         self.logger.info(f"Started Gmail watcher (checking every {self.check_interval}s, important only: {self.important_only})")
-
-    #         while self.is_running:
-    #             try:
-    #                 # Check for new emails
-    #                 new_emails = self._check_new_emails()
-
-    #                 # Create action items for new emails
-    #                 for email_data in new_emails:
-    #                     self._create_action_item(email_data)
-
-    #                     # Log the event
-    #                     self.log_event("email_processed", {
-    #                         "email_id": email_data['id'],
-    #                         "subject": email_data['subject'],
-    #                         "action_item_created": True
-    #                     })
-
-    #                 if new_emails:
-    #                     self.logger.info(f"Processed {len(new_emails)} new emails")
-    #                 else:
-    #                     self.logger.debug("No new emails to process")
-
-    #             except Exception as e:
-    #                 self.logger.error(f"Error during email check cycle: {str(e)}")
-
-    #             # Wait for the specified interval before next check
-    #             time.sleep(self.check_interval)
-
-    #     except KeyboardInterrupt:
-    #         self.logger.info("Gmail watcher interrupted by user")
-    #         self.stop()
-    #     except Exception as e:
-    #         self.logger.error(f"Critical error in Gmail watcher: {str(e)}")
-    #         self.stop()
-
     def start(self):
         """
         Start the Gmail watcher.
-        In BRONZE_MODE, Gmail is fully mocked (no OAuth).
+        Continuously checks for new emails at the specified interval (every 2 minutes by default).
         """
-        if BRONZE_MODE:
-            self.logger.info("[BRONZE MODE] Gmail watcher running in mock mode")
-            print("[BRONZE MODE] Gmail integration disabled (no OAuth, no API calls)")
-
-            self.is_running = True
-            while self.is_running:
-                time.sleep(10)
-            return
-
-        # ===== REAL MODE (Silver / Gold) =====
         try:
+            # Authenticate with Gmail API
             self.authenticate()
             self.is_running = True
-            self.logger.info(
-                f"Started Gmail watcher (checking every {self.check_interval}s)"
-            )
+            self.logger.info(f"Started Gmail watcher (checking every {self.check_interval}s, important only: {self.important_only})")
 
             while self.is_running:
-                new_emails = self._check_new_emails()
+                try:
+                    # Check for new emails
+                    new_emails = self._check_new_emails()
 
-                for email_data in new_emails:
-                    self._create_action_item(email_data)
-                    self.log_event("email_processed", {
-                        "email_id": email_data['id'],
-                        "subject": email_data['subject']
-                    })
+                    # Create action items for new emails
+                    for email_data in new_emails:
+                        self._create_action_item(email_data)
 
+                        # Log the event
+                        self.log_event("email_processed", {
+                            "email_id": email_data['id'],
+                            "subject": email_data['subject'],
+                            "action_item_created": True
+                        })
+
+                    if new_emails:
+                        self.logger.info(f"Processed {len(new_emails)} new emails")
+                    else:
+                        self.logger.debug("No new emails to process")
+
+                except HttpError as e:
+                    self.logger.error(f"HTTP error during email check cycle: {str(e)}")
+                    if e.resp.status == 403:  # Quota exceeded
+                        self.logger.warning("Gmail API quota limit reached. Pausing for 5 minutes.")
+                        time.sleep(300)  # Wait 5 minutes before continuing
+                    elif e.resp.status == 401:  # Unauthorized
+                        self.logger.warning("Authentication expired. Re-authenticating...")
+                        self.authenticate()
+                except Exception as e:
+                    self.logger.error(f"Error during email check cycle: {str(e)}")
+                    # Add a brief pause before continuing to avoid rapid error loops
+                    time.sleep(10)
+
+                # Wait for the specified interval before next check
                 time.sleep(self.check_interval)
 
         except KeyboardInterrupt:
+            self.logger.info("Gmail watcher interrupted by user")
             self.stop()
         except Exception as e:
-            self.logger.error(f"Gmail watcher error: {e}")
+            self.logger.error(f"Critical error in Gmail watcher: {str(e)}")
             self.stop()
 
-
-    
     def stop(self):
         """Stop the Gmail watcher."""
         self.is_running = False

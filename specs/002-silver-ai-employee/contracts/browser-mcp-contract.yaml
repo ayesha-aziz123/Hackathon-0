@@ -1,0 +1,314 @@
+openapi: 3.0.0
+info:
+  title: Browser MCP Server
+  description: FastMCP server for browser automation using Playwright (WhatsApp, payments, forms)
+  version: 1.0.0
+servers:
+  - url: http://localhost:8002
+    description: Local development server
+
+paths:
+  /send_whatsapp_message:
+    post:
+      summary: Send a WhatsApp message via WhatsApp Web
+      description: Sends a message through WhatsApp Web using Playwright automation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WhatsAppMessageRequest'
+      responses:
+        '200':
+          description: Message sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrowserActionResponse'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed (session expired)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /automate_payment:
+    post:
+      summary: Automate a payment form submission
+      description: Fills and submits a payment form using Playwright automation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentAutomationRequest'
+      responses:
+        '200':
+          description: Payment processed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAutomationResponse'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /fill_form:
+    post:
+      summary: Fill and submit a web form
+      description: Fills a web form with provided data and submits it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormAutomationRequest'
+      responses:
+        '200':
+          description: Form submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrowserActionResponse'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    WhatsAppMessageRequest:
+      type: object
+      required:
+        - recipient
+        - message
+      properties:
+        recipient:
+          type: string
+          description: Contact name or phone number to send message to
+          example: "+1234567890"
+        message:
+          type: string
+          description: Message content to send
+          example: "Hello! This is an automated message."
+        session_timeout:
+          type: integer
+          description: Maximum time to wait for WhatsApp Web session (seconds)
+          default: 30
+        dry_run:
+          type: boolean
+          description: Whether to simulate sending without actually sending
+          default: false
+
+    PaymentAutomationRequest:
+      type: object
+      required:
+        - url
+        - payment_data
+      properties:
+        url:
+          type: string
+          format: uri
+          description: URL of the payment page
+          example: "https://example.com/payment"
+        payment_data:
+          type: object
+          required: [card_number, expiry_month, expiry_year, cvv, amount]
+          properties:
+            card_number:
+              type: string
+              description: Credit card number (will be sanitized in logs)
+              example: "4111111111111111"
+            expiry_month:
+              type: string
+              description: Card expiry month
+              example: "12"
+            expiry_year:
+              type: string
+              description: Card expiry year
+              example: "2025"
+            cvv:
+              type: string
+              description: Card CVV (will be sanitized in logs)
+              example: "123"
+            amount:
+              type: number
+              description: Payment amount
+              example: 99.99
+            billing_address:
+              type: object
+              properties:
+                street:
+                  type: string
+                  example: "123 Main St"
+                city:
+                  type: string
+                  example: "Anytown"
+                state:
+                  type: string
+                  example: "CA"
+                zip:
+                  type: string
+                  example: "12345"
+                country:
+                  type: string
+                  example: "USA"
+        credentials:
+          type: object
+          properties:
+            username:
+              type: string
+              description: Login username if required
+            password:
+              type: string
+              description: Login password (will be sanitized in logs)
+        session_timeout:
+          type: integer
+          description: Maximum time to wait for page operations (seconds)
+          default: 60
+        dry_run:
+          type: boolean
+          description: Whether to simulate payment without actually processing
+          default: false
+
+    FormAutomationRequest:
+      type: object
+      required:
+        - url
+        - form_data
+      properties:
+        url:
+          type: string
+          format: uri
+          description: URL of the form page
+          example: "https://example.com/contact"
+        form_data:
+          type: object
+          description: Key-value pairs for form fields
+          example:
+            name: "John Doe"
+            email: "john@example.com"
+            message: "Hello from automated form filler"
+        credentials:
+          type: object
+          properties:
+            username:
+              type: string
+              description: Login username if required
+            password:
+              type: string
+              description: Login password (will be sanitized in logs)
+        session_timeout:
+          type: integer
+          description: Maximum time to wait for page operations (seconds)
+          default: 60
+        dry_run:
+          type: boolean
+          description: Whether to simulate form submission without actually submitting
+          default: false
+
+    BrowserActionResponse:
+      type: object
+      required:
+        - success
+        - action_id
+        - timestamp
+      properties:
+        success:
+          type: boolean
+          description: Whether the action was completed successfully
+        action_id:
+          type: string
+          description: Unique identifier for the action
+        timestamp:
+          type: string
+          format: date-time
+          description: When the action was completed
+        result_details:
+          type: object
+          description: Additional details about the action result
+        error_message:
+          type: string
+          description: Error message if the action failed
+
+    PaymentAutomationResponse:
+      type: object
+      required:
+        - success
+        - transaction_id
+        - timestamp
+      properties:
+        success:
+          type: boolean
+          description: Whether the payment was processed successfully
+        transaction_id:
+          type: string
+          description: Transaction ID from the payment processor
+        timestamp:
+          type: string
+          format: date-time
+          description: When the payment was processed
+        confirmation_url:
+          type: string
+          format: uri
+          description: URL for transaction confirmation
+        receipt_details:
+          type: object
+          description: Details of the payment receipt
+        error_message:
+          type: string
+          description: Error message if payment failed
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Error code
+        message:
+          type: string
+          description: Error description

@@ -1,12 +1,18 @@
 [project]
 name = "my-ai-employee"
 version = "0.1.0"
-description = "My AI Employee - Bronze Tier Implementation"
+description = "My AI Employee - Silver Tier with Multi-Channel Monitoring and Approval Workflow"
 authors = [{name = "AI Developer", email = "developer@example.com"}]
 dependencies = [
     "watchdog>=4.0.0",
     "python-frontmatter>=1.0.0",
-    "PyYAML>=6.0"
+    "PyYAML>=6.0",
+    "fastmcp>=0.1.0",
+    "playwright>=1.40.0",
+    "google-api-python-client>=2.70.0",
+    "google-auth-oauthlib>=1.0.0",
+    "requests>=2.31.0",
+    "uv>=0.2.25"
 ]
 
 [project.optional-dependencies]

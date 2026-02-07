@@ -1,0 +1,123 @@
+openapi: 3.0.0
+info:
+  title: Email MCP Server
+  description: FastMCP server for sending emails via Gmail API with SMTP fallback
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+
+paths:
+  /send_email:
+    post:
+      summary: Send an email via Gmail API
+      description: Sends an email using Gmail API with SMTP as fallback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '200':
+          description: Email sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailResponse'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    EmailRequest:
+      type: object
+      required:
+        - to
+        - subject
+        - body
+      properties:
+        to:
+          type: string
+          description: Recipient email address
+          example: "client@example.com"
+        cc:
+          type: array
+          items:
+            type: string
+          description: CC recipients
+          example: ["cc@example.com"]
+        bcc:
+          type: array
+          items:
+            type: string
+          description: BCC recipients
+          example: ["bcc@example.com"]
+        subject:
+          type: string
+          description: Email subject
+          example: "Project Update"
+        body:
+          type: string
+          description: Email body content
+          example: "Dear client, here is your project update..."
+        attachments:
+          type: array
+          items:
+            type: string
+          description: File paths for attachments
+          example: ["/path/to/file.pdf"]
+        dry_run:
+          type: boolean
+          description: Whether to simulate sending without actually sending
+          default: false
+
+    EmailResponse:
+      type: object
+      required:
+        - success
+        - message_id
+        - timestamp
+      properties:
+        success:
+          type: boolean
+          description: Whether the email was sent successfully
+        message_id:
+          type: string
+          description: Unique identifier for the sent email
+        timestamp:
+          type: string
+          format: date-time
+          description: When the email was sent
+        error_message:
+          type: string
+          description: Error message if sending failed
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Error code
+        message:
+          type: string
+          description: Error description
