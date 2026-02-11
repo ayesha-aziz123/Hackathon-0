@@ -98,7 +98,7 @@ def health_monitor(processes, logger):
                         kwargs={
                             'credentials_path': os.getenv('GMAIL_CREDENTIALS_PATH'),
                             'token_path': os.getenv('GMAIL_TOKEN_PATH'),
-                            'check_interval': int(os.getenv('GMAIL_CHECK_INTERVAL', '120')),
+                            'check_interval': int(os.getenv('GMAIL_WATCHER_INTERVAL', '120')),
                             'important_only': os.getenv('GMAIL_IMPORTANT_ONLY', 'true').lower() == 'true'
                         },
                         daemon=False
@@ -160,7 +160,7 @@ def main():
             kwargs={
                 'credentials_path': os.getenv('GMAIL_CREDENTIALS_PATH'),
                 'token_path': os.getenv('GMAIL_TOKEN_PATH'),
-                'check_interval': int(os.getenv('GMAIL_CHECK_INTERVAL', '120')),
+                'check_interval': int(os.getenv('GMAIL_WATCHER_INTERVAL', '120')),
                 'important_only': os.getenv('GMAIL_IMPORTANT_ONLY', 'true').lower() == 'true'
             },
             daemon=False
@@ -189,7 +189,7 @@ def main():
 
         print("")
         print(f"[SUCCESS] Both watchers are now running in parallel!")
-        print(f"[REFRESH] Gmail watcher checking every {os.getenv('GMAIL_CHECK_INTERVAL', '120')} seconds")
+        print(f"[REFRESH] Gmail watcher checking every {os.getenv('GMAIL_WATCHER_INTERVAL', '120')} seconds")
         print(f"[REFRESH] WhatsApp watcher listening on {os.getenv('WHATSAPP_HOST', '0.0.0.0')}:{os.getenv('WHATSAPP_PORT', '8000')}")
         print("")
         print("[INFO] Press Ctrl+C to stop all watchers")

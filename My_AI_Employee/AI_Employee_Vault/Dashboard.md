@@ -4,15 +4,15 @@
 
 ## 📊 Real-Time Workflow Metrics
 
-| Stage | Count | Status | Last Activity |
-|-------|-------|--------|---------------|
-| **Needs_Action** | 2 | Active | 2026-02-07 15:15:00 |
-| **Plans** | 7 | Active | 2026-02-07 14:35:00 |
-| **Pending_Approval** | 4 | Active | 2026-02-07 16:00:00 |
-| **Approved** | 2 | Active | 2026-02-07 19:00:00 |
-| **Done** | 5 | Active | 2026-02-07 17:00:00 |
-| **Failed** | 2 | Active | 2026-02-07 18:00:00 |
-| **Inbox** | 2 | Active | 2026-02-07 14:30:00 |
+| Stage                | Count | Status | Last Activity       |
+| -------------------- | ----- | ------ | ------------------- |
+| **Needs_Action**     | 2     | Active | 2026-02-07 15:15:00 |
+| **Plans**            | 7     | Active | 2026-02-07 14:35:00 |
+| **Pending_Approval** | 4     | Active | 2026-02-07 16:00:00 |
+| **Approved**         | 2     | Active | 2026-02-07 19:00:00 |
+| **Done**             | 5     | Active | 2026-02-07 17:00:00 |
+| **Failed**           | 2     | Active | 2026-02-07 18:00:00 |
+| **Inbox**            | 2     | Active | 2026-02-07 14:30:00 |
 
 ## 🔄 Current Processing Queue
 

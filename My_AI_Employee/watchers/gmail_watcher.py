@@ -27,15 +27,15 @@ class GmailWatcher(BaseWatcher):
     Gmail watcher that monitors a Gmail account for new important emails and creates action items.
     """
 
-    def __init__(self, credentials_path: str = None, token_path: str = None, check_interval: int = 120, 
-                 important_only: bool = True, known_contacts: list = None):
+    def __init__(self, credentials_path: str = None, token_path: str = None, check_interval: int = 60, 
+                 important_only: bool = False, known_contacts: list = None):
         """
         Initialize the Gmail watcher.
 
         Args:
             credentials_path: Path to the credentials.json file
             token_path: Path to the token.json file for storing user credentials
-            check_interval: Interval in seconds between Gmail checks (default: 120 seconds = 2 minutes)
+            check_interval: Interval in seconds between Gmail checks (default: 280 seconds = 4 minutes and 40 seconds)
             important_only: Whether to only process important emails (default: True)
             known_contacts: List of email addresses considered important regardless of labels
         """
@@ -44,7 +44,7 @@ class GmailWatcher(BaseWatcher):
         # Set up configuration
         self.credentials_path = credentials_path or os.getenv('GMAIL_CREDENTIALS_PATH', 'credentials.json')
         self.token_path = token_path or os.getenv('GMAIL_TOKEN_PATH', 'token.json')
-        self.check_interval = check_interval or int(os.getenv('GMAIL_CHECK_INTERVAL', '120'))
+        self.check_interval = check_interval or int(os.getenv('GMAIL_CHECK_INTERVAL', '280'))
         self.important_only = important_only if important_only is not None else os.getenv('GMAIL_IMPORTANT_ONLY', 'true').lower() == 'true'
         self.known_contacts = known_contacts or json.loads(os.getenv('KNOWN_CONTACTS', '[]'))
 
@@ -269,6 +269,7 @@ class GmailWatcher(BaseWatcher):
 
             messages = results.get('messages', [])
             new_emails = []
+            
 
             for message in messages:
                 msg_id = message['id']

@@ -1,9 +1,9 @@
 ---
-received_date: '2026-01-21T21:50:00.000000'
+received_date: 2026-01-21T21:50:00.000000
 source: external_system
 type: incoming_request
 priority: medium
-status: new
+status: completed
 category: general
 ---
 
